@@ -41,6 +41,7 @@ input[type=range]{width:120px;accent-color:var(--amber);height:44px}
 .script p{margin:0 0 .9em}
 .end{color:var(--dim);font-size:.45em;padding-top:1em;border-top:1px solid var(--line)}
 .end button{margin-top:.6em}
+.sz{color:var(--ink);font-variant-numeric:tabular-nums;min-width:2.5em}
 .num{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:5.5em}
 .num::after{content:" words/min";color:var(--dim)}
 #timer.on{background:#c0392b;border-color:#c0392b;font-weight:700}
@@ -77,13 +78,13 @@ setTimeout(function(){var g=document.getElementById("gate");var d=document.getEl
     <button class="play" id="play">Play</button>
     <label class="ctl">Pace <input type="range" id="speed" min="80" max="260" step="5" value="150"> <span id="wpm" class="num">150</span></label>
     <button id="timer">Time me</button>
-    <label class="ctl">Size <input type="range" id="size" min="32" max="200" step="2" value="64"></label>
+    <span class="ctl">Size <button id="smaller" aria-label="Smaller text">A−</button><input type="range" id="size" min="20" max="300" step="2" value="64" aria-label="Text size"><button id="bigger" aria-label="Bigger text">A+</button> <span id="sizeval" class="sz">64</span></span>
     <span class="status" id="status">Loading…</span>
   </div>
   <div class="stage">
     <div class="scroller" id="scroller"><div class="script" id="script"></div></div>
     <div class="eye"></div>
-    <div class="hint" id="hint">Tap the words to play or pause</div>
+    <div class="hint" id="hint">Tap the words to play or pause. Pinch to resize.</div>
   </div>
 </div>
 
@@ -186,7 +187,7 @@ function loadText(text){
   showRecord(0);
 }
 
-function applySize(){ scriptEl.style.fontSize = $("size").value + "px"; }
+function applySize(){ scriptEl.style.fontSize = $("size").value + "px"; $("sizeval").textContent = $("size").value; }
 
 function tick(t){
   if (!playing) return;
@@ -228,7 +229,14 @@ $("timer").addEventListener("click", () => {
   setStatus("Took " + Math.round(secs) + " seconds. Pace locked at " + wpm + " words a minute.");
   scroller.scrollTop = 0;
 });
-$("size").addEventListener("input", () => { applySize(); store("size", $("size").value); });
+function setSize(v){ v = Math.max(20, Math.min(300, Math.round(v / 2) * 2)); $("size").value = v; applySize(); store("size", v); }
+$("size").addEventListener("input", () => setSize(Number($("size").value)));
+$("smaller").addEventListener("click", () => setSize(Number($("size").value) - 6));
+$("bigger").addEventListener("click", () => setSize(Number($("size").value) + 6));
+let pinchStart = 0;
+scroller.addEventListener("gesturestart", e => { e.preventDefault(); pinchStart = Number($("size").value); });
+scroller.addEventListener("gesturechange", e => { e.preventDefault(); if (pinchStart) setSize(pinchStart * e.scale); });
+scroller.addEventListener("gestureend", e => { e.preventDefault(); pinchStart = 0; });
 document.addEventListener("keydown", e => {
   if (e.target && e.target.tagName === "SELECT") return;
   const k = e.key;
