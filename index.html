@@ -88,7 +88,8 @@ setTimeout(function(){var g=document.getElementById("gate");var d=document.getEl
 </div>
 
 <script>
-{
+"use strict";
+(function(){
 const BUILT_IN_NAME = "Weird Wax 2026-12-05.txt";
 let BUILT_IN = "";
 
@@ -296,7 +297,7 @@ loadText(BUILT_IN);
 refresh();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
-}
+})();
 </script>
 
 <script type="text/plain" id="builtin">WEIRD WAX · SHOOT 12/05/2026
