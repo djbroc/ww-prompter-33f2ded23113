@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Prompter">
+<meta name="robots" content="noindex,nofollow">
+<title>Weird Wax Prompter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, read from across a room
+   IDEA a studio cue card on a broadcast prompter: black glass, white words, one eye line
+   PICTURE the script itself, huge, scrolling past a thin amber reading line
+   COLOUR near black ground, warm white ink, amber accent for the line and play
+   TYPE Atkinson Hyperlegible for everything, built for reading at a distance
+   LAYOUT slim control bar on top, script fills the rest; same on phone */
+:root{color-scheme:dark;--bg:#0b0b0a;--ink:#f4f1ea;--dim:#8d8a82;--line:#2a2926;--amber:#ffb627;--panel:#151513}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "Atkinson Hyperlegible",system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+.app{display:flex;flex-direction:column;height:100%}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--panel);border-bottom:1px solid var(--line)}
+.title{font-weight:700;font-size:17px;white-space:nowrap}
+.status{color:var(--dim);font-size:14px;flex:1 1 160px}
+select,button{font:inherit;font-size:16px;color:var(--ink);background:#22211e;border:1px solid #3a3935;border-radius:10px;min-height:44px;padding:0 14px}
+button{cursor:pointer}
+button:active{background:#33322e}
+.play{background:var(--amber);color:#111;border-color:var(--amber);font-weight:700;min-width:96px}
+.recs{display:flex;gap:6px;flex-wrap:wrap}
+.recs button{min-width:44px;padding:0 10px}
+.recs button.on{border-color:var(--amber);color:var(--amber)}
+.ctl{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
+input[type=range]{width:120px;accent-color:var(--amber);height:44px}
+.stage{position:relative;flex:1 1 auto;overflow:hidden}
+.scroller{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 max(5vw,16px)}
+.eye{position:absolute;left:0;right:0;top:28%;height:0;border-top:2px solid var(--amber);opacity:.55;pointer-events:none}
+.eye::before{content:"";position:absolute;left:0;top:-9px;border:8px solid transparent;border-left:12px solid var(--amber)}
+.script{max-width:1100px;margin:0 auto;padding-top:26vh;padding-bottom:70vh}
+.head{color:var(--amber);font-weight:700;font-size:.5em;letter-spacing:.01em;margin:0 0 .8em}
+.script p{margin:0 0 .9em}
+.end{color:var(--dim);font-size:.45em;padding-top:1em;border-top:1px solid var(--line)}
+.end button{margin-top:.6em}
+.num{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:5.5em}
+.num::after{content:" words/min";color:var(--dim)}
+#timer.on{background:#c0392b;border-color:#c0392b;font-weight:700}
+[hidden]{display:none!important}
+.gate{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+.gate form{display:flex;flex-direction:column;gap:14px;width:min(360px,100%)}
+.gate h1{margin:0;font-size:34px;line-height:1.05}
+.gate input{font:inherit;font-size:20px;min-height:52px;padding:0 14px;border-radius:10px;border:1px solid #3a3935;background:#1a1916;color:var(--ink)}
+.gate .err{color:var(--amber);min-height:1.4em;margin:0}
+.hint{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));font-size:13px;color:var(--dim);pointer-events:none}
+@media(max-width:600px){input[type=range]{width:90px}.status{order:9;flex-basis:100%}}
+</style>
+</head><body>
+
+
+<div class="gate" id="gate" hidden>
+  <form id="gateform">
+    <h1>Weird Wax prompter</h1>
+    <input id="code" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" placeholder="Passcode" aria-label="Passcode">
+    <button class="play" type="submit">Open</button>
+    <p class="err" id="err"></p>
+  </form>
+</div>
+<div class="app">
+  <div class="bar">
+    <span class="title">Weird Wax</span>
+    <select id="shoot" aria-label="Shoot"></select>
+    <div class="recs" id="recs"></div>
+    <button class="play" id="play">Play</button>
+    <label class="ctl">Pace <input type="range" id="speed" min="80" max="260" step="5" value="150"> <span id="wpm" class="num">150</span></label>
+    <button id="timer">Time me</button>
+    <label class="ctl">Size <input type="range" id="size" min="32" max="110" step="2" value="64"></label>
+    <span class="status" id="status">Loading…</span>
+  </div>
+  <div class="stage">
+    <div class="scroller" id="scroller"><div class="script" id="script"></div></div>
+    <div class="eye"></div>
+    <div class="hint" id="hint">Tap the words to play or pause</div>
+  </div>
+</div>
+
+<script>
+{
+const BUILT_IN_NAME = "Weird Wax 2026-12-05.txt";
+let BUILT_IN = "";
+
+const $ = id => document.getElementById(id);
+const scroller = $("scroller"), scriptEl = $("script"), playBtn = $("play");
+let files = [];          // {name, path}
+let records = [];        // {head, paras}
+let current = 0, playing = false, last = 0, carry = 0;
+
+function store(k, v){ try{ localStorage.setItem("wwp-" + k, v); }catch(e){} }
+function recall(k){ try{ return localStorage.getItem("wwp-" + k); }catch(e){ return null; } }
+const sp = recall("wpm"), sz = recall("size");
+if (sp) $("speed").value = sp;
+function showWpm(){ $("wpm").textContent = $("speed").value; }
+showWpm();
+let timing = 0;
+
+function words(r){ return r ? r.paras.join(" ").split(/\s+/).filter(Boolean).length : 0; }
+function pxPerSec(){
+  const r = records[current];
+  const paras = scriptEl.getElementsByTagName("p");
+  const end = scriptEl.querySelector(".end");
+  if (!r || !paras.length || !end) return 30;
+  const dist = end.offsetTop - paras[0].offsetTop;
+  const secs = words(r) / Number($("speed").value) * 60;
+  return secs > 0 ? dist / secs : 30;
+}
+if (sz) $("size").value = sz;
+
+function label(name){
+  const m = name.match(/(\d{4})-(\d{2})-(\d{2})(.*)\.txt$/i);
+  if (!m) return name.replace(/\.txt$/i, "");
+  return "Shoot " + m[2] + "/" + m[3] + "/" + m[1] + (m[4] ? " " + m[4].trim() : "");
+}
+
+function parse(text){
+  const blocks = text.replace(/\r/g, "").split(/\n\s*\*\s\*\s\*\s*\n/);
+  return blocks.map(b => {
+    const paras = b.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    const out = {head: "", paras: []};
+    paras.forEach(p => {
+      if (/^WEIRD WAX\s*·\s*SHOOT/i.test(p)) return;
+      if (!out.head && /^\d+\.\s/.test(p)) { out.head = p; return; }
+      out.paras.push(p);
+    });
+    return out;
+  }).filter(r => r.paras.length);
+}
+
+function renderRecs(){
+  const box = $("recs");
+  box.textContent = "";
+  records.forEach((r, i) => {
+    const b = document.createElement("button");
+    b.textContent = String(i + 1);
+    b.title = r.head;
+    if (i === current) b.className = "on";
+    b.addEventListener("click", () => showRecord(i));
+    box.appendChild(b);
+  });
+}
+
+function showRecord(i){
+  pause();
+  current = Math.max(0, Math.min(i, records.length - 1));
+  const r = records[current];
+  scriptEl.textContent = "";
+  if (!r) { scriptEl.textContent = "No script found."; return; }
+  const h = document.createElement("div");
+  h.className = "head";
+  h.textContent = r.head || ("Record " + (current + 1));
+  scriptEl.appendChild(h);
+  r.paras.forEach(t => { const p = document.createElement("p"); p.textContent = t; scriptEl.appendChild(p); });
+  const end = document.createElement("div");
+  end.className = "end";
+  if (current < records.length - 1) {
+    end.appendChild(document.createTextNode("End of record " + (current + 1) + ". "));
+    const nb = document.createElement("button");
+    nb.textContent = "Next: record " + (current + 2);
+    nb.addEventListener("click", e => { e.stopPropagation(); showRecord(current + 1); });
+    end.appendChild(document.createElement("br"));
+    end.appendChild(nb);
+  } else {
+    end.textContent = "That's the whole shoot.";
+  }
+  scriptEl.appendChild(end);
+  scroller.scrollTop = 0;
+  renderRecs();
+}
+
+function loadText(text){
+  records = parse(text);
+  current = 0;
+  showRecord(0);
+}
+
+function applySize(){ scriptEl.style.fontSize = $("size").value + "px"; }
+
+function tick(t){
+  if (!playing) return;
+  const dt = last ? (t - last) / 1000 : 0;
+  last = t;
+  carry += dt * pxPerSec();
+  const step = Math.floor(carry);
+  if (step >= 1) { carry -= step; scroller.scrollTop += step; }
+  if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) { pause(); return; }
+  requestAnimationFrame(tick);
+}
+function play(){ if (playing) return; playing = true; last = 0; carry = 0; playBtn.textContent = "Pause"; $("hint").hidden = true; requestAnimationFrame(tick); }
+function pause(){ playing = false; playBtn.textContent = "Play"; }
+function toggle(){ playing ? pause() : play(); }
+
+playBtn.addEventListener("click", toggle);
+scroller.addEventListener("click", () => { if (!timing) toggle(); });
+$("speed").addEventListener("input", () => { showWpm(); store("wpm", $("speed").value); });
+$("timer").addEventListener("click", () => {
+  const t = $("timer");
+  if (!timing) {
+    pause();
+    scroller.scrollTop = 0;
+    timing = Date.now();
+    t.textContent = "Done";
+    t.className = "on";
+    setStatus("Read record " + (current + 1) + " out loud at your normal pace. Swipe to scroll yourself. Tap Done on the last word.");
+    return;
+  }
+  const secs = (Date.now() - timing) / 1000;
+  timing = 0;
+  t.textContent = "Time me";
+  t.className = "";
+  if (secs < 5) { setStatus("That was too quick to measure. Try again."); return; }
+  const wpm = Math.max(80, Math.min(260, Math.round(words(records[current]) / secs * 60 / 5) * 5));
+  $("speed").value = wpm;
+  showWpm();
+  store("wpm", wpm);
+  setStatus("Took " + Math.round(secs) + " seconds. Pace locked at " + wpm + " words a minute.");
+  scroller.scrollTop = 0;
+});
+$("size").addEventListener("input", () => { applySize(); store("size", $("size").value); });
+document.addEventListener("keydown", e => {
+  if (e.target && e.target.tagName === "SELECT") return;
+  const k = e.key;
+  if (k === " " || k === "Enter") { e.preventDefault(); toggle(); }
+  else if (k === "ArrowRight" || k === "PageDown") { e.preventDefault(); showRecord(current + 1); }
+  else if (k === "ArrowLeft" || k === "PageUp") { e.preventDefault(); showRecord(current - 1); }
+  else if (k === "ArrowUp") { $("speed").value = Number($("speed").value) + 5; showWpm(); store("wpm", $("speed").value); }
+  else if (k === "ArrowDown") { $("speed").value = Number($("speed").value) - 5; showWpm(); store("wpm", $("speed").value); }
+});
+
+function fillShoots(list, chosen){
+  const sel = $("shoot");
+  sel.textContent = "";
+  list.forEach(f => {
+    const o = document.createElement("option");
+    o.value = f.path || "";
+    o.textContent = label(f.name);
+    sel.appendChild(o);
+  });
+  if (chosen) sel.value = chosen;
+}
+
+function setStatus(t){ $("status").textContent = t; }
+
+function openFile(name){
+  pause();
+  setStatus("Loading…");
+  return fetch("scripts/" + encodeURIComponent(name) + "?t=" + Date.now(), {cache: "no-store"})
+    .then(r => { if (!r.ok) throw 0; return r.text(); })
+    .then(t => { loadText(t); setStatus(label(name)); })
+    .catch(() => { setStatus("Couldn't load that script. Showing the saved copy."); loadText(BUILT_IN); });
+}
+
+function refresh(){
+  setStatus("Checking for new scripts…");
+  return fetch("scripts/index.json?t=" + Date.now(), {cache: "no-store"})
+    .then(r => { if (!r.ok) throw 0; return r.json(); })
+    .then(list => {
+      files = (Array.isArray(list) ? list : []).filter(n => /\.txt$/i.test(n)).sort((a, b) => b.localeCompare(a)).map(n => ({name: n, path: n}));
+      if (!files.length) { setStatus("No scripts yet. Showing the saved copy."); return; }
+      fillShoots(files, files[0].path);
+      return openFile(files[0].path);
+    })
+    .catch(() => setStatus("Offline. Showing the saved copy."));
+}
+
+$("shoot").addEventListener("change", e => { if (e.target.value) openFile(e.target.value); });
+
+function boot(){
+const gateEl = document.getElementById("gate");
+if (recall("ok") !== "1") {
+  gateEl.hidden = false;
+  document.getElementById("gateform").addEventListener("submit", e => {
+    e.preventDefault();
+    const v = document.getElementById("code").value.toLowerCase().replace(/\s+/g, "");
+    if (v === "dingdong") { store("ok", "1"); gateEl.hidden = true; }
+    else document.getElementById("err").textContent = "Not that one. Try again.";
+  });
+}
+const bi = document.getElementById("builtin");
+BUILT_IN = bi ? bi.textContent : "";
+applySize();
+fillShoots([{name: BUILT_IN_NAME, path: BUILT_IN_NAME}], BUILT_IN_NAME);
+loadText(BUILT_IN);
+refresh();
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+}
+</script>
+
+<script type="text/plain" id="builtin">WEIRD WAX · SHOOT 12/05/2026
+
+
+1. MISS NELSON & BRUCE · DANCE SING AND LISTEN
+
+What's up? I'm Holiday87 and welcome to Weird Wax. Today's Weird Wax is Dance Sing and Listen with Miss Nelson and Bruce.
+
+It's a kids' dance record from the early sixties. Miss Nelson was Esther Nelson, a children's dance teacher in Westchester. Bruce is Bruce Haack. He dropped out of Juilliard and ended up playing piano for her dance classes.
+
+It says right here on the back, every note on this record was played by Bruce. The banjos and the oboe are electronic. He built instruments out of bags of spare parts. And it says he invented something called the dermitron, which lets you play a human body like an instrument, just by touching skin.
+
+Pretty weird right?
+
+A few years later Mister Rogers came to their dance studio to see Bruce's musical computer. Then he made a full on electronic album for Columbia called The Electric Lucifer, and J Dilla later sampled his music.
+
+Thanks for tuning in and check in next time for more Weird Wax.
+
+
+* * *
+
+
+2. CLAUDIO SIMONETTI · I LOVE THE PIANO
+
+What's up? I'm Holiday87 and welcome to Weird Wax. Today's Weird Wax is I Love The Piano by Claudio Simonetti.
+
+Claudio was the keyboard player in Goblin, the band that did the music for the horror movie Suspiria. In 1983 Italian TV turned thirty, and he wrote this as the theme for the birthday show.
+
+Pretty weird right? The Suspiria guy making a disco song about loving the piano.
+
+Then in 1998 a house producer called Roy Davis Jr. sampled it on a record called Rock Shock, and Thomas Bangalter from Daft Punk did a remix of that record.
+
+My copy came in a plain Disco Mix sleeve, so I couldn't even find it in my own archive.
+
+Thanks for tuning in and check in next time for more Weird Wax.
+
+
+* * *
+
+
+3. MICHEL MANZANERO · MA P'TITE AMIE EST UN ROBOT
+
+What's up? I'm Holiday87 and welcome to Weird Wax. Today's Weird Wax is Ma p'tite amie est un robot by Michel Manzanero. Sorry, I don't speak French. It means My Little Girlfriend Is a Robot.
+
+And that's the B side. The A side is La sorcière interplanétaire, the Interplanetary Witch. It came out on Pathé Marconi in 1982 and he wrote both songs himself.
+
+Pretty weird right?
+
+He made a couple of other singles before this, and then he pretty much disappears. It's never been reissued and it's not on Spotify, so if you know anything about Michel, please let me know.
+
+Thanks for tuning in and check in next time for more Weird Wax.
+
+
+* * *
+
+
+4. DANIEL STEVEN CRAFTS · SOAP OPERA SUITE / SNAKE OIL SYMPHONY
+
+What's up? I'm Holiday87 and welcome to Weird Wax. Today's Weird Wax is Soap Opera Suite and Snake Oil Symphony by Daniel Steven Crafts.
+
+Side one is a half hour piece made out of daytime TV soap operas. He took little bits of dialogue from dozens of different shows and spliced them together on tape into one big relationship. They meet, they fight, they break up, and they start over.
+
+Pretty weird right?
+
+Side two is the Snake Oil Symphony, built out of a salesman's instructional record, old sci fi movie music and TV ads. "Now you can have this amazing new symphony, right in your own home."
+
+He was a self taught composer in the Bay Area, and later he went fully orchestral and won an Emmy for his music. This came out in 1982 on a tiny label in Berkeley, and you still can't stream it anywhere.
+
+Thanks for tuning in and check in next time for more Weird Wax.
+
+
+* * *
+
+
+5. KALI BAHLU · TAKES THE FOREST CHILDREN ON A JOURNEY OF COSMIC REMEMBRANCE
+
+What's up? I'm Holiday87 and welcome to Weird Wax. Today's Weird Wax is Kali Bahlu Takes the Forest Children on a Journey of Cosmic Remembrance. Yes, that's the whole title.
+
+It's from the late sixties, on World Pacific, the label that put out Ravi Shankar's records in America. The producer was the label's owner, Richard Bock.
+
+It's four long pieces of her telling stories over droning sitar music, to leprechauns, dwarfs, witches, warlocks, gremlins, gnomes and trolls. One song is called A Cosmic Telephone Call From The Angel Liesle And The Buddha.
+
+Pretty weird right?
+
+And almost nothing is known about who Kali Bahlu actually was. So if you know anything about her, please let me know.
+
+Thanks for tuning in and check in next time for more Weird Wax.
+</script>
+
+</body></html>
