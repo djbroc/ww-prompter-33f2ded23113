@@ -239,8 +239,10 @@ scroller.addEventListener("gesturechange", e => { e.preventDefault(); if (pinchS
 scroller.addEventListener("gestureend", e => { e.preventDefault(); pinchStart = 0; });
 document.addEventListener("keydown", e => {
   if (e.target && e.target.tagName === "SELECT") return;
+  if (e.target && e.target.id === "code") return;
   const k = e.key;
-  if (k === " " || k === "Enter") { e.preventDefault(); toggle(); }
+  setStatus("Remote button: " + (k === " " ? "Space" : k));
+  if (k === " " || k === "Enter" || k === "AudioVolumeUp" || k === "VolumeUp" || k === "MediaPlayPause") { e.preventDefault(); toggle(); }
   else if (k === "ArrowRight" || k === "PageDown") { e.preventDefault(); showRecord(current + 1); }
   else if (k === "ArrowLeft" || k === "PageUp") { e.preventDefault(); showRecord(current - 1); }
   else if (k === "ArrowUp") { $("speed").value = Number($("speed").value) + 5; showWpm(); store("wpm", $("speed").value); }
