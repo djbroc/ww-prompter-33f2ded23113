@@ -33,7 +33,7 @@ button:active{background:#33322e}
 .ctl{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
 input[type=range]{width:120px;accent-color:var(--amber);height:44px}
 .stage{position:relative;flex:1 1 auto;overflow:hidden}
-.scroller{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 max(5vw,16px)}
+.scroller{position:absolute;top:0;right:0;bottom:0;left:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 max(5vw,16px)}
 .eye{position:absolute;left:0;right:0;top:28%;height:0;border-top:2px solid var(--amber);opacity:.55;pointer-events:none}
 .eye::before{content:"";position:absolute;left:0;top:-9px;border:8px solid transparent;border-left:12px solid var(--amber)}
 .script{max-width:1100px;margin:0 auto;padding-top:26vh;padding-bottom:70vh}
@@ -45,7 +45,7 @@ input[type=range]{width:120px;accent-color:var(--amber);height:44px}
 .num::after{content:" words/min";color:var(--dim)}
 #timer.on{background:#c0392b;border-color:#c0392b;font-weight:700}
 [hidden]{display:none!important}
-.gate{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+.gate{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
 .gate form{display:flex;flex-direction:column;gap:14px;width:min(360px,100%)}
 .gate h1{margin:0;font-size:34px;line-height:1.05}
 .gate input{font:inherit;font-size:20px;min-height:52px;padding:0 14px;border-radius:10px;border:1px solid #3a3935;background:#1a1916;color:var(--ink)}
@@ -56,6 +56,11 @@ input[type=range]{width:120px;accent-color:var(--amber);height:44px}
 </head><body>
 
 
+<div id="diag" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:99;color:#ffb627;font:14px/1.3 -apple-system,sans-serif;pointer-events:none"></div>
+<script>
+window.onerror=function(m,u,l,c){var d=document.getElementById("diag");if(d){d.textContent="Error: "+m+" (line "+l+") · "+navigator.userAgent;}};
+setTimeout(function(){var g=document.getElementById("gate");var d=document.getElementById("diag");if(d&&!d.textContent&&g&&g.hidden&&!window.__wwOk){d.textContent="Script didn't start · "+navigator.userAgent;}},3000);
+</script>
 <div class="gate" id="gate" hidden>
   <form id="gateform">
     <h1>Weird Wax prompter</h1>
@@ -272,6 +277,7 @@ function refresh(){
 $("shoot").addEventListener("change", e => { if (e.target.value) openFile(e.target.value); });
 
 function boot(){
+window.__wwOk = true;
 const gateEl = document.getElementById("gate");
 if (recall("ok") !== "1") {
   gateEl.hidden = false;
