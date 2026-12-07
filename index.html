@@ -30,6 +30,13 @@ button:active{background:#33322e}
 .recs{display:flex;gap:6px;flex-wrap:wrap}
 .recs button{min-width:44px;padding:0 10px}
 .recs button.on{border-color:var(--amber);color:var(--amber)}
+.recs button.done{background:#1d3324;border-color:#3f9a58;color:#c4ecce}
+.recs button.done.on{border-color:var(--amber);color:var(--amber)}
+#done.yes{background:#2f7d46;border-color:#2f7d46;color:#fff;font-weight:700}
+.head .tick{color:#5fd07f}
+.artbox{height:26vh;margin-top:-26vh;display:flex;align-items:center;justify-content:center;padding:1.5vh 0}
+.art{display:block;max-width:100%;max-height:100%;border-radius:6px;box-shadow:0 0 0 1px var(--line)}
+.recs button img{width:32px;height:32px;object-fit:cover;border-radius:3px;vertical-align:middle;margin-right:6px}
 .ctl{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
 input[type=range]{width:120px;accent-color:var(--amber);height:44px}
 .stage{position:relative;flex:1 1 auto;overflow:hidden}
@@ -75,6 +82,7 @@ setTimeout(function(){var g=document.getElementById("gate");var d=document.getEl
     <span class="title">Weird Wax</span>
     <select id="shoot" aria-label="Shoot"></select>
     <div class="recs" id="recs"></div>
+    <button id="done">Mark recorded</button>
     <button class="play" id="play">Play</button>
     <label class="ctl">Pace <input type="range" id="speed" min="80" max="260" step="5" value="150"> <span id="wpm" class="num">150</span></label>
     <button id="timer">Time me</button>
@@ -99,6 +107,7 @@ const scroller = $("scroller"), scriptEl = $("script"), playBtn = $("play");
 let files = [];          // {name, path}
 let records = [];        // {head, paras}
 let current = 0, playing = false, last = 0, carry = 0;
+let currentFile = "";   // the script's file name, for its sleeve art at art/<name>/<N>.jpg
 
 function store(k, v){ try{ localStorage.setItem("wwp-" + k, v); }catch(e){} }
 function recall(k){ try{ return localStorage.getItem("wwp-" + k); }catch(e){ return null; } }
@@ -107,6 +116,41 @@ if (sp) $("speed").value = sp;
 function showWpm(){ $("wpm").textContent = $("speed").value; }
 showWpm();
 let timing = 0;
+
+// Recorded check marks, kept on this device, keyed by the record's heading so a v2 of the same shoot keeps them
+function doneMap(){ try{ return JSON.parse(recall("done") || "{}") || {}; }catch(e){ return {}; } }
+function doneKey(i){ const r = records[i]; return r && r.head ? r.head.replace(/^\d+\.\s*/, "").toUpperCase() : ""; }
+function isDone(i){ const k = doneKey(i); return !!(k && doneMap()[k]); }
+function setDone(i, on){
+  const k = doneKey(i); if (!k) return;
+  const m = doneMap();
+  if (on) m[k] = Date.now(); else delete m[k];
+  store("done", JSON.stringify(m));
+}
+function showDone(){
+  const b = $("done"), on = isDone(current);
+  b.textContent = on ? "\u2713 Recorded" : "Mark recorded";
+  b.className = on ? "yes" : "";
+  const t = scriptEl.querySelector(".head .tick");
+  if (t) t.hidden = !on;
+  renderRecs();
+}
+
+function artUrl(i){
+  const r = records[i];
+  const m = r && r.head ? r.head.match(/^(\d+)\./) : null;
+  if (!m || !currentFile) return "";
+  return "art/" + encodeURIComponent(currentFile.replace(/\.txt$/i, "")) + "/" + m[1] + ".jpg";
+}
+function addArt(parent, i, cls){
+  const u = artUrl(i); if (!u) return;
+  const im = document.createElement("img");
+  im.className = cls || "";
+  im.alt = "";
+  im.addEventListener("error", () => { if (im.parentNode) im.parentNode.removeChild(im); });
+  im.src = u;
+  parent.appendChild(im);
+}
 
 function words(r){ return r ? r.paras.join(" ").split(/\s+/).filter(Boolean).length : 0; }
 function pxPerSec(){
@@ -145,9 +189,11 @@ function renderRecs(){
   box.textContent = "";
   records.forEach((r, i) => {
     const b = document.createElement("button");
-    b.textContent = String(i + 1);
-    b.title = r.head;
-    if (i === current) b.className = "on";
+    const d = isDone(i);
+    addArt(b, i, "");
+    b.appendChild(document.createTextNode((d ? "\u2713" : "") + String(i + 1)));
+    b.title = r.head + (d ? " (recorded)" : "");
+    b.className = (i === current ? "on" : "") + (d ? " done" : "");
     b.addEventListener("click", () => showRecord(i));
     box.appendChild(b);
   });
@@ -159,9 +205,17 @@ function showRecord(i){
   const r = records[current];
   scriptEl.textContent = "";
   if (!r) { scriptEl.textContent = "No script found."; return; }
+  const ab = document.createElement("div");   // sits in the empty space ABOVE the eye line, so the words start where they always did
+  ab.className = "artbox";
+  addArt(ab, current, "art");
+  scriptEl.appendChild(ab);
   const h = document.createElement("div");
   h.className = "head";
   h.textContent = r.head || ("Record " + (current + 1));
+  const tk = document.createElement("span");
+  tk.className = "tick";
+  tk.textContent = "  \u2713 recorded";
+  h.appendChild(tk);
   scriptEl.appendChild(h);
   r.paras.forEach(t => { const p = document.createElement("p"); p.textContent = t; scriptEl.appendChild(p); });
   const end = document.createElement("div");
@@ -178,10 +232,11 @@ function showRecord(i){
   }
   scriptEl.appendChild(end);
   scroller.scrollTop = 0;
-  renderRecs();
+  showDone();
 }
 
-function loadText(text){
+function loadText(text, name){
+  currentFile = name || "";
   records = parse(text);
   current = 0;
   showRecord(0);
@@ -204,6 +259,12 @@ function pause(){ playing = false; playBtn.textContent = "Play"; }
 function toggle(){ playing ? pause() : play(); }
 
 playBtn.addEventListener("click", toggle);
+$("done").addEventListener("click", () => {
+  const on = !isDone(current);
+  setDone(current, on);
+  showDone();
+  setStatus(on ? "Record " + (current + 1) + " marked recorded." : "Record " + (current + 1) + " unmarked.");
+});
 scroller.addEventListener("click", () => { if (!timing) toggle(); });
 $("speed").addEventListener("input", () => { showWpm(); store("wpm", $("speed").value); });
 $("timer").addEventListener("click", () => {
@@ -268,8 +329,8 @@ function openFile(name){
   setStatus("Loading…");
   return fetch("scripts/" + encodeURIComponent(name) + "?t=" + Date.now(), {cache: "no-store"})
     .then(r => { if (!r.ok) throw 0; return r.text(); })
-    .then(t => { loadText(t); setStatus(label(name)); })
-    .catch(() => { setStatus("Couldn't load that script. Showing the saved copy."); loadText(BUILT_IN); });
+    .then(t => { loadText(t, name); setStatus(label(name)); })
+    .catch(() => { setStatus("Couldn't load that script. Showing the saved copy."); loadText(BUILT_IN, BUILT_IN_NAME); });
 }
 
 function refresh(){
@@ -303,7 +364,7 @@ const bi = document.getElementById("builtin");
 BUILT_IN = bi ? bi.textContent : "";
 applySize();
 fillShoots([{name: BUILT_IN_NAME, path: BUILT_IN_NAME}], BUILT_IN_NAME);
-loadText(BUILT_IN);
+loadText(BUILT_IN, BUILT_IN_NAME);
 refresh();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
